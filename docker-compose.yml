@@ -1,0 +1,48 @@
+services:
+  localstack:
+    image: localstack/localstack:3.8
+    container_name: localstack
+    ports:
+      - "4566:4566"            # LocalStack Gateway
+      - "4510-4559:4510-4559"  # Serviços externos
+    environment:
+      - SERVICES=ec2,apigateway,apigatewayv2,iam
+      - DEBUG=0
+      - DATA_DIR=/var/lib/localstack
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      - LOCALSTACK_HOST=localhost:4566
+      - SKIP_SSL_CERT_DOWNLOAD=1
+      - DISABLE_CUSTOM_CORS_S3=1
+      - DISABLE_CUSTOM_CORS_APIGATEWAY=1
+    volumes:
+      - "localstack-data:/var/lib/localstack"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    networks:
+      - localstack-net
+
+  postgres:
+    image: postgres:14
+    container_name: postgres-db
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=apidb
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=admin123
+    volumes:
+      - "postgres-data:/var/lib/postgresql/data"
+    networks:
+      - localstack-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d apidb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  localstack-data:
+  postgres-data:
+
+networks:
+  localstack-net:
+    driver: bridge

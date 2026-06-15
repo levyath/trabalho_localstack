@@ -1,0 +1,72 @@
+---
+- name: Setup API
+  hosts: api_servers
+  become: yes
+  vars:
+    app_dir: "/home/ec2-user/api"
+    db_host: "{{ lookup('env', 'DB_HOST') }}"
+    db_port: "5432"
+    db_name: "apidb"
+    db_user: "admin"
+    db_password: "admin123"
+
+  tasks:
+    - name: Atualizar sistema
+      yum:
+        name: '*'
+        state: latest
+
+    - name: Instalar Node.js
+      shell: |
+        curl -sL https://rpm.nodesource.com/setup_18.x | bash -
+        yum install -y nodejs
+
+    - name: Criar diretorio
+      file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: ec2-user
+        mode: '0755'
+
+    - name: Copiar codigo
+      synchronize:
+        src: ../api-js/
+        dest: "{{ app_dir }}"
+
+    - name: Criar .env
+      template:
+        src: env.j2
+        dest: "{{ app_dir }}/.env"
+        mode: '0644'
+
+    - name: Instalar dependencias
+      npm:
+        path: "{{ app_dir }}"
+        state: present
+
+    - name: Instalar PM2
+      npm:
+        name: pm2
+        global: yes
+
+    - name: Iniciar app
+      shell: pm2 start index.js --name api
+      args:
+        chdir: "{{ app_dir }}"
+
+- name: Seeds banco
+  hosts: localhost
+  vars:
+    db_host: "{{ lookup('env', 'DB_HOST') }}"
+
+  tasks:
+    - name: Executar seeds
+      shell: |
+        cd api-js
+        npm run seed
+      environment:
+        DB_HOST: "{{ db_host }}"
+        DB_PORT: "5432"
+        DB_NAME: "apidb"
+        DB_USER: "admin"
+        DB_PASSWORD: "admin123"
